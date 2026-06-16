@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI SkyGlass // By Pradip Kumar Jana</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #090d16;
+            transition: background 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-x: hidden;
+        }
+        
+        /* Particle & Sky Canvas System */
+        #sky-engine {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.01);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+            transition: border-color 0.4s ease, box-shadow 0.4s ease, transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .glass-panel:hover {
+            border-color: rgba(99, 102, 241, 0.25);
+            box-shadow: 0 30px 60px -20px rgba(99, 102, 241, 0.15);
+            transform: translateY(-4px);
+        }
+
+        /* Mouse Tracking Interactive Radial Glow */
+        .interactive-glow-card {
+            position: relative;
+        }
+        .interactive-glow-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(600px circle at var(--mouse-x, 0px) var(--mouse-y, 0px), rgba(255, 255, 255, 0.05), transparent 40%);
+            z-index: 1;
+            pointer-events: none;
+            border-radius: inherit;
+        }
+
+        .glass-card-inner {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .pulse-ai {
+            position: relative;
+        }
+        .pulse-ai::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.15) 0%, transparent 70%);
+            transform: scale(1.2);
+            animation: pulse 4s infinite ease-in-out;
+            z-index: -1;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1.1); opacity: 0.4; }
+            50% { transform: scale(1.3); opacity: 0.7; }
+        }
+
+        .fade-in {
+            animation: fadeIn 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .lightning-flash {
+            animation: stormFlash 0.5s ease-out;
+        }
+        @keyframes stormFlash {
+            0%, 100% { opacity: 1; }
+            20%, 40% { background: #ffffff !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-100 flex flex-col justify-between p-4 md:p-8 lg:p-12 relative">
+
+    <canvas id="sky-engine"></canvas>
+
+    <header class="w-full max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6 mb-12 fade-in relative z-10">
+        <div class="flex items-center gap-4">
+            <div class="h-12 w-12 rounded-2xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-xl shadow-indigo-500/20 transform hover:rotate-12 transition-transform duration-300 cursor-pointer">
+                <i class="fa-solid fa-brain text-white text-xl animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-2xl tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent flex items-center gap-2">
+                    SkyGlass <span class="text-[10px] font-bold tracking-widest text-indigo-400 border border-indigo-500/40 px-2 py-0.5 rounded-md bg-indigo-500/10 backdrop-blur-md">AI Engine</span>
+                </h1>
+                <p class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold mt-0.5">Engineered by <span class="text-indigo-400 font-bold hover:text-indigo-300 transition-colors">Pradip Kumar Jana</span> • WB</p>
+            </div>
+        </div>
+        
+        <div class="flex flex-wrap items-center justify-center gap-4">
+            <button id="notification-trigger" onclick="setupNotificationPermissions()" class="flex items-center gap-2 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 hover:border-indigo-500/40 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-indigo-300 transition-all duration-300 shadow-lg shadow-indigo-500/5 hover:scale-105 active:scale-95">
+                <i class="fa-solid fa-bell animate-bounce"></i>
+                <span id="notification-status-text">Enable Weather Alerts</span>
+            </button>
+            
+            <button onclick="getLiveLocation()" class="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-slate-200 transition-all duration-300 shadow-lg hover:scale-105 active:scale-95">
+                <i class="fa-solid fa-location-crosshairs text-indigo-400 text-sm"></i>
+                <span>Sync Live Location</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 my-auto fade-in relative z-10" style="animation-delay: 0.15s;">
+        
+        <div id="main-weather-card" class="lg:col-span-2 glass-panel rounded-3xl p-8 md:p-10 flex flex-col justify-between relative overflow-hidden group min-h-[420px] interactive-glow-card">
+            <div class="absolute -top-32 -left-32 w-64 h-64 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-1000"></div>
+            
+            <div class="flex justify-between items-start z-10 gap-4">
+                <div>
+                    <h2 id="location-name" class="text-3xl md:text-4xl font-extrabold tracking-tight text-white drop-shadow-sm">Detecting Location...</h2>
+                    <p id="current-date" class="text-sm font-medium text-indigo-200/70 mt-1.5 tracking-wide">Analyzing atmospheric telemetry...</p>
+                </div>
+                <div id="weather-icon-container" class="text-6xl md:text-7xl text-indigo-300 filter drop-shadow-[0_0_20px_rgba(255,255,255,0.2)] transition-transform duration-500">
+                    <i class="fa-solid fa-satellite-dish animate-pulse"></i>
+                </div>
+            </div>
+
+            <div class="my-10 z-10 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span id="main-temp" class="text-8xl md:text-9xl font-black tracking-tighter bg-gradient-to-b from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">--</span>
+                <span class="text-4xl font-light text-indigo-300 select-none">°C</span>
+                <div class="sm:ml-8 mt-2 sm:mt-0">
+                    <p id="weather-condition" class="text-xl md:text-2xl font-bold tracking-wide text-slate-100">Awaiting Signals</p>
+                    <p id="temp-range" class="text-sm font-medium text-slate-300 mt-0.5">H: --° &nbsp; L: --°</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 pt-8 border-t border-white/10 z-10">
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 text-center sm:text-left">
+                    <div class="p-3 bg-white/10 rounded-2xl text-blue-300 border border-white/10"><i class="fa-solid fa-droplet text-lg"></i></div>
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Humidity</p>
+                        <p id="metric-humidity" class="text-base font-bold text-slate-100 mt-0.5">--</p>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 text-center sm:text-left">
+                    <div class="p-3 bg-white/10 rounded-2xl text-teal-300 border border-white/10"><i class="fa-solid fa-wind text-lg"></i></div>
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Wind Speed</p>
+                        <p id="metric-wind" class="text-base font-bold text-slate-100 mt-0.5">--</p>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-3 text-center sm:text-left">
+                    <div class="p-3 bg-white/10 rounded-2xl text-amber-300 border border-white/10"><i class="fa-solid fa-cloud-rain text-lg"></i></div>
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Precipitation</p>
+                        <p id="metric-rain" class="text-base font-bold text-slate-100 mt-0.5">--</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-6 relative z-10">
+            <div class="glass-panel rounded-3xl p-6 md:p-8 pulse-ai relative overflow-hidden flex-1 flex flex-col justify-between border-l-white/20 border-l-2">
+                <div>
+                    <div class="flex items-center gap-2.5 text-xs font-bold uppercase tracking-widest text-indigo-300 mb-4">
+                        <span class="flex h-2 w-2 rounded-full bg-indigo-400 animate-ping"></span>
+                        AI Atmospheric Insights
+                    </div>
+                    <p id="ai-summary" class="text-sm leading-relaxed text-slate-200 font-medium italic">
+                        "Awaiting location permission to run predictive analytical metrics on local weather patterns, clothing suggestions, and rain liabilities."
+                    </p>
+                </div>
+                <div class="mt-6 pt-4 border-t border-white/5 flex items-center justify-between text-xs font-semibold text-slate-300 tracking-wide">
+                    <span>Confidence Matrix: <strong class="text-indigo-300 font-bold">94.2%</strong></span>
+                    <i class="fa-solid fa-microchip text-slate-400 text-sm"></i>
+                </div>
+            </div>
+
+            <div class="glass-panel rounded-3xl p-5 grid grid-cols-2 gap-4">
+                <div class="glass-card-inner p-4 rounded-2xl transition-colors duration-300 hover:bg-white/[0.04]">
+                    <p class="text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-sun text-amber-400"></i> UV Index
+                    </p>
+                    <span id="metric-uv" class="text-xl font-extrabold text-slate-100 tracking-tight">--</span>
+                </div>
+                <div class="glass-card-inner p-4 rounded-2xl transition-colors duration-300 hover:bg-white/[0.04]">
+                    <p class="text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                        <i class="fa-solid fa-compress text-purple-300"></i> Pressure
+                    </p>
+                    <span id="metric-pressure" class="text-xl font-extrabold text-slate-100 tracking-tight">--</span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="w-full max-w-6xl mx-auto text-center text-xs text-slate-400 mt-12 pt-6 border-t border-white/[0.03] relative z-10" style="animation-delay: 0.3s;">
+        <p>© 2026 SkyGlass AI Engine. Developed by <strong class="text-slate-200 hover:text-indigo-300 transition-colors">Pradip Kumar Jana</strong> (West Bengal). Driven by real-time spatial weather APIs.</p>
+    </footer>
+
+    <script>
+        // Enhanced Sky Configurations supporting Day/Night themes and custom Canvas sky elements
+        const weatherConfigurations = {
+            0: { label: "Clear Sky", icon: "fa-solid fa-sun text-amber-400 animate-[spin_40s_linear_infinite]", ai: "Expect absolute visibility. Excellent conditions for outdoor activities.", alertRequired: false, particleMode: 'clear', skyElement: 'celestial' },
+            1: { label: "Mainly Clear", icon: "fa-solid fa-cloud-sun text-amber-300", ai: "Slight cloud elements detected. Ambient temperatures are optimal.", alertRequired: false, particleMode: 'clear', skyElement: 'celestial' },
+            2: { label: "Partly Cloudy", icon: "fa-solid fa-cloud-sun text-slate-300", ai: "Intermittent cloud cover filtering sunlight. Stable atmosphere overall.", alertRequired: false, particleMode: 'cloudy', skyElement: 'clouds' },
+            3: { label: "Overcast", icon: "fa-solid fa-cloud text-slate-400", ai: "Thick cloud blanket reducing ambient light. Low immediate risk of storms.", alertRequired: false, particleMode: 'cloudy', skyElement: 'clouds' },
+            45: { label: "Foggy", icon: "fa-solid fa-smog text-slate-400", ai: "Suspended moisture lowering visibility parameters. Commuter warning issued.", alertRequired: false, particleMode: 'fog', skyElement: 'none' },
+            51: { label: "Light Drizzle", icon: "fa-solid fa-cloud-rain text-blue-300", ai: "Micro-precipitation observed. Moisture accumulating. Keep hoods ready.", alertRequired: "rain", particleMode: 'rain', skyElement: 'clouds' },
+            61: { label: "Slight Rain", icon: "fa-solid fa-cloud-showers-heavy text-blue-400", ai: "Active localized atmospheric discharge. Secure waterproof shielding.", alertRequired: "rain", particleMode: 'rain', skyElement: 'clouds' },
+            71: { label: "Slight Snowfall", icon: "fa-solid fa-snowflake text-sky-200 animate-spin", ai: "Freezing vectors detected. Ice crystallization occurring.", alertRequired: false, particleMode: 'snow', skyElement: 'clouds' },
+            95: { label: "Thunderstorm", icon: "fa-solid fa-cloud-bolt text-purple-400", ai: "High voltage electrical disruptions tracked. Strong winds and heavy downpours imminent.", alertRequired: "thunder", particleMode: 'thunder', skyElement: 'clouds' }
+        };
+
+        const defaultConfiguration = { label: "Variable Metrics", icon: "fa-solid fa-cloud-sun-rain text-indigo-400", ai: "Dynamic fluctuations detected in local atmospheric patterns.", alertRequired: false, particleMode: 'clear', skyElement: 'celestial' };
+
+        // --- VISUAL ENGINE: CANVAS SKY, SKY ELEMENTS, & PARTICLES ---
+        const canvas = document.getElementById('sky-engine');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let clouds = [];
+        let currentParticleMode = 'clear';
+        let currentSkyElement = 'celestial';
+        let isDaytime = true;
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Check time of day to drive visual themes
+        function updateTimeTheme() {
+            const hour = new Date().getHours();
+            isDaytime = hour >= 6 && hour < 18; // Day theme from 6 AM to 6 PM
+        }
+
+        class Particle {
+            constructor() { this.reset(); }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = ['rain', 'thunder'].includes(currentParticleMode) ? -20 : Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 1;
+                this.speedX = currentParticleMode === 'snow' ? Math.random() * 1 - 0.5 : Math.random() * 0.4 - 0.2;
+                
+                if (['rain', 'thunder'].includes(currentParticleMode)) {
+                    this.speedY = Math.random() * 8 + 6;
+                    this.size = Math.random() * 1.5 + 0.5;
+                } else if (currentParticleMode === 'snow') {
+                    this.speedY = Math.random() * 1.5 + 0.5;
+                } else if (currentParticleMode === 'fog') {
+                    this.speedY = Math.random() * 0.1 - 0.05;
+                    this.speedX = Math.random() * 0.8 + 0.2;
+                    this.size = Math.random() * 5 + 3;
+                } else {
+                    this.speedY = Math.random() * -0.2 - 0.05; // Stars or clear night dust floating up gently
+                }
+                this.opacity = Math.random() * 0.4 + 0.1;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (['rain', 'thunder', 'snow'].includes(currentParticleMode)) {
+                    if (this.y > canvas.height || this.x < 0 || this.x > canvas.width) this.reset();
+                } else {
+                    if (this.y < -10 || this.y > canvas.height + 10 || this.x < -10 || this.x > canvas.width + 10) this.reset();
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                if (['rain', 'thunder'].includes(currentParticleMode)) {
+                    ctx.strokeStyle = `rgba(156, 163, 175, ${this.opacity * 0.6})`;
+                    ctx.lineWidth = this.size;
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x + this.speedX * 2, this.y + this.speedY * 2);
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = isDaytime ? `rgba(255, 255, 255, ${this.opacity * 0.5})` : `rgba(235, 242, 255, ${this.opacity * 0.8})`;
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // Generate ambient shifting background cloud beds
+        class Cloud {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * (canvas.height * 0.4);
+                this.radius = Math.random() * 80 + 50;
+                this.speedX = Math.random() * 0.15 + 0.05;
+            }
+            update() {
+                this.x += this.speedX;
+                if (this.x - this.radius > canvas.width) {
+                    this.x = -this.radius;
+                    this.y = Math.random() * (canvas.height * 0.4);
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                let cloudGrad = ctx.createRadialGradient(this.x, this.y, this.radius * 0.2, this.x, this.y, this.radius);
+                if (isDaytime) {
+                    cloudGrad.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+                    cloudGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                } else {
+                    cloudGrad.addColorStop(0, 'rgba(100, 116, 139, 0.05)');
+                    cloudGrad.addColorStop(1, 'rgba(100, 116, 139, 0)');
+                }
+                ctx.fillStyle = cloudGrad;
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initScene() {
+            particles = [];
+            clouds = [];
+            updateTimeTheme();
+            
+            let pCount = currentParticleMode === 'fog' ? 50 : 80;
+            for (let i = 0; i < pCount; i++) particles.push(new Particle());
+            
+            if (currentSkyElement === 'clouds') {
+                for (let i = 0; i < 6; i++) clouds.push(new Cloud());
+            }
+        }
+
+        function drawSkyBackground() {
+            let skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            if (isDaytime) {
+                // Day Themes
+                if (currentParticleMode === 'clear') {
+                    skyGrad.addColorStop(0, '#0c4a6e'); // Clear sunny deep blue
+                    skyGrad.addColorStop(0.5, '#0284c7');
+                    skyGrad.addColorStop(1, '#0ea5e9');
+                } else if (['rain', 'thunder', 'cloudy'].includes(currentParticleMode)) {
+                    skyGrad.addColorStop(0, '#1e293b'); // Dark storm cloud daylight
+                    skyGrad.addColorStop(0.5, '#334155');
+                    skyGrad.addColorStop(1, '#475569');
+                } else {
+                    skyGrad.addColorStop(0, '#334155');
+                    skyGrad.addColorStop(1, '#1e293b');
+                }
+            } else {
+                // Night Themes
+                if (currentParticleMode === 'clear') {
+                    skyGrad.addColorStop(0, '#030712'); // Rich deep cosmic space night
+                    skyGrad.addColorStop(0.5, '#0b0f19');
+                    skyGrad.addColorStop(1, '#111625');
+                } else if (['rain', 'thunder'].includes(currentParticleMode)) {
+                    skyGrad.addColorStop(0, '#02040a'); // Total thunderstorm pitch night
+                    skyGrad.addColorStop(0.5, '#080911');
+                    skyGrad.addColorStop(1, '#120f24');
+                } else {
+                    skyGrad.addColorStop(0, '#030712');
+                    skyGrad.addColorStop(1, '#0f111a');
+                }
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function drawCelestialBody() {
+            if (currentSkyElement !== 'celestial') return;
+
+            let cx = canvas.width * 0.75;
+            let cy = canvas.height * 0.25;
+
+            ctx.save();
+            if (isDaytime) {
+                // Render Day Sun with soft radial solar glow loops
+                let sunGlow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 120);
+                sunGlow.addColorStop(0, 'rgba(255, 244, 214, 1)');
+                sunGlow.addColorStop(0.2, 'rgba(253, 224, 71, 0.4)');
+                sunGlow.addColorStop(0.5, 'rgba(251, 146, 60, 0.08)');
+                sunGlow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                ctx.fillStyle = sunGlow;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 120, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.fillStyle = '#fffbeb';
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 30;
+                ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Render Clear Night Vector Moon with soft background glow
+                let moonGlow = ctx.createRadialGradient(cx, cy, 5, cx, cy, 80);
+                moonGlow.addColorStop(0, 'rgba(224, 242, 254, 0.2)');
+                moonGlow.addColorStop(1, 'rgba(224, 242, 254, 0)');
+                ctx.fillStyle = moonGlow;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Masking paths cleanly to draw a glowing crescent moon shape
+                ctx.beginPath();
+                ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+                ctx.fillStyle = '#f0fdfa';
+                ctx.shadowColor = '#bae6fd';
+                ctx.shadowBlur = 15;
+                ctx.fill();
+
+                ctx.shadowBlur = 0; // Cutout inner path
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.beginPath();
+                ctx.arc(cx - 8, cy - 4, 22, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function animateScene() {
+            drawSkyBackground();
+            drawCelestialBody();
+
+            // Handle random thunderstorm flashes
+            if (currentParticleMode === 'thunder' && Math.random() > 0.988) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                document.body.classList.add('lightning-flash');
+                setTimeout(() => document.body.classList.remove('lightning-flash'), 120);
+            }
+
+            clouds.forEach(c => { c.update(); c.draw(); });
+            particles.forEach(p => { p.update(); p.draw(); });
+
+            requestAnimationFrame(animateScene);
+        }
+
+        // --- MOUSE TRACKING GLOW MATRIX ---
+        const mainCard = document.getElementById('main-weather-card');
+        mainCard.addEventListener('mousemove', (e) => {
+            const rect = mainCard.getBoundingClientRect();
+            mainCard.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+            mainCard.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+        });
+
+        // --- SCHEDULER & BOOTSTRAP OPERATIONS ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const options = { weekday: 'long', month: 'short', day: 'numeric' };
+            document.getElementById('current-date').innerText = new Date().toLocaleDateString('en-US', options);
+            
+            initScene();
+            animateScene();
+            syncNotificationUI();
+            getLiveLocation();
+            
+            // Re-evaluate time conditions every 10 minutes
+            setInterval(() => {
+                updateTimeTheme();
+                initScene();
+            }, 600000);
+        });
+
+        function syncNotificationUI() {
+            const btn = document.getElementById('notification-trigger');
+            const txt = document.getElementById('notification-status-text');
+            const icon = document.querySelector('#notification-trigger i');
+            
+            if (Notification.permission === "granted") {
+                btn.className = "flex items-center gap-2 bg-white/10 border border-white/20 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-emerald-300 backdrop-blur-md";
+                txt.innerText = "Alerts Active";
+                icon.className = "fa-solid fa-circle-check text-emerald-400 animate-none";
+            } else if (Notification.permission === "denied") {
+                btn.className = "flex items-center gap-2 bg-white/5 border border-white/10 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider text-rose-300 opacity-50 pointer-events-none";
+                txt.innerText = "Alerts Blocked";
+                icon.className = "fa-solid fa-bell-slash text-rose-400 animate-none";
+            }
+        }
+
+        function setupNotificationPermissions() {
+            if (!("Notification" in window)) {
+                alert("This browser workspace does not support web notification API structures.");
+                return;
+            }
+            Notification.requestPermission().then(permission => {
+                syncNotificationUI();
+                if (permission === "granted") {
+                    new Notification("SkyGlass Alerts Activated", {
+                        body: "Pradip Kumar Jana's weather module will now send structural notifications for real-time rain and thunderstorm events.",
+                        icon: "https://cdn-icons-png.flaticon.com/512/1163/1163624.png"
+                    });
+                }
+            });
+        }
+
+        function shipSystemNotification(alertType, locationName) {
+            if (Notification.permission === "granted") {
+                let alertTitle = "Atmospheric Update // SkyGlass";
+                let alertBody = `Weather variations detected over your region. Check dashboard telemetry.`;
+
+                if (alertType === "thunder") {
+                    alertTitle = "⚡ CRITICAL ALERTS // Thunderstorm";
+                    alertBody = `High-voltage electrical grid patterns active over ${locationName}. Seek covered structural environment instantly.`;
+                } else if (alertType === "rain") {
+                    alertTitle = "🌧️ SKYGLASS // Rain Fall Notice";
+                    alertBody = `Precipitation vectors are reporting active moisture fall in the ${locationName} sector. Carry protection templates.`;
+                }
+
+                new Notification(alertTitle, { body: alertBody, icon: "https://cdn-icons-png.flaticon.com/512/1163/1163634.png" });
+            }
+        }
+
+        function getLiveLocation() {
+            if (navigator.geolocation) {
+                document.getElementById('location-name').innerText = "Locating Core Coord...";
+                navigator.geolocation.getCurrentPosition(fetchWeatherData, handleLocationError);
+            } else {
+                fallbackToWestBengal();
+            }
+        }
+
+        function handleLocationError(error) { fallbackToWestBengal(); }
+
+        function fallbackToWestBengal() {
+            fetchWeatherData({ coords: { latitude: 22.5726, longitude: 88.3639 } }, true);
+        }
+
+        async function fetchWeatherData(position, isFallback = false) {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            let targetGeoLabel = "West Bengal, India";
+
+            try {
+                if (!isFallback) {
+                    const geoUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`;
+                    const geoResponse = await fetch(geoUrl);
+                    const geoData = await geoResponse.json();
+                    
+                    const city = geoData.address.city || geoData.address.town || geoData.address.village || "Atmospheric Node";
+                    const state = geoData.address.state || "";
+                    targetGeoLabel = `${city}${state ? ', ' + state : ''}`;
+                    document.getElementById('location-name').innerText = targetGeoLabel;
+                } else {
+                    document.getElementById('location-name').innerText = targetGeoLabel;
+                }
+
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,pressure_msl,wind_speed_10m,uv_index&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+                const weatherResponse = await fetch(weatherUrl);
+                const weatherData = await weatherResponse.json();
+
+                renderDashboardMetrics(weatherData, targetGeoLabel);
+
+            } catch (err) {
+                console.error(err);
+                document.getElementById('location-name').innerText = "Telemetry Fault";
+                document.getElementById('ai-summary').innerText = "Encountered a critical sync block when querying planetary weather databases.";
+            }
+        }
+
+        function renderDashboardMetrics(data, resolvedLocation) {
+            const current = data.current;
+            const daily = data.daily;
+            const code = current.weather_code;
+            
+            const config = weatherConfigurations[code] || defaultConfiguration;
+
+            // Trigger canvas engine structural resets if current values shift
+            if (currentParticleMode !== config.particleMode || currentSkyElement !== config.skyElement) {
+                currentParticleMode = config.particleMode;
+                currentSkyElement = config.skyElement;
+                initScene();
+            }
+
+            document.getElementById('main-temp').innerText = Math.round(current.temperature_2m);
+            document.getElementById('weather-condition').innerText = config.label;
+            document.getElementById('temp-range').innerText = `H: ${Math.round(daily.temperature_2m_max[0])}°  L: ${Math.round(daily.temperature_2m_min[0])}°`;
+            
+            document.getElementById('metric-humidity').innerText = `${current.relative_humidity_2m}%`;
+            document.getElementById('metric-wind').innerText = `${current.wind_speed_10m} km/h`;
+            document.getElementById('metric-rain').innerText = `${current.precipitation} mm`;
+            document.getElementById('metric-uv').innerText = current.uv_index !== undefined ? current.uv_index.toFixed(1) : "0.0";
+            document.getElementById('metric-pressure').innerText = `${Math.round(current.pressure_msl)} hPa`;
+
+            document.getElementById('weather-icon-container').innerHTML = `<i class="${config.icon} transition-all duration-500 transform hover:scale-110"></i>`;
+
+            let customAiText = `"${config.ai} Sensible temperature index registers around ${Math.round(current.apparent_temperature)}°C. `;
+            if(current.precipitation > 0 || current.relative_humidity_2m > 85) {
+                customAiText += "High ambient saturation demands proactive protection profiles.";
+            } else {
+                customAiText += "Atmospheric load balance indicators are exceptionally stable.";
+            }
+            customAiText += `"`;
+            
+            document.getElementById('ai-summary').innerText = customAiText;
+
+            if (config.alertRequired) {
+                shipSystemNotification(config.alertRequired, resolvedLocation);
+            }
+        }
+    </script>
+</body>
+</html>
